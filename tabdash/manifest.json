@@ -1,12 +1,12 @@
 {
   "manifest_version": 2,
   "name": "TabDash",
-  "version": "1.6.0",
+  "version": "1.8.0",
   "description": "Local new-tab dashboard: links, service status, news.",
   "chrome_url_overrides": { "newtab": "newtab.html" },
   "browser_action": { "default_title": "Open TabDash" },
   "background": { "scripts": ["background.js"] },
-  "permissions": ["storage", "<all_urls>"],
+  "permissions": ["storage", "unlimitedStorage", "search", "<all_urls>"],
   "icons": { "96": "icon.svg" },
   "browser_specific_settings": {
     "gecko": {

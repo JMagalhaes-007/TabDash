@@ -67,10 +67,91 @@ function openWidget(type, index) {
     box.onchange = () => { c.checked = box.checked; };
     return el("label", { className: "chip" }, box, c.item.name);
   }));
-  $("#customField").hidden = !["news", "status", "links"].includes(type);
-  $("#customLabel").textContent = { news: "Add your own feed", status: "Add your own service", links: "Add a link" }[type] || "";
+  $("#customField").hidden = !["news", "status"].includes(type);
+  // Links are edited on a copy, which replaces the widget's lists on save.
+  form.sections = type === "links" ? structuredClone([{ name: null, items: w?.items || [] }, ...(w?.groups || [])]) : null;
+  $("#widgetDialog").classList.toggle("wide", type === "links");
+  drawLinks();
+  $("#customLabel").textContent = { news: "Add your own feed", status: "Add your own service" }[type] || "";
   $("#customName").value = $("#customUrl").value = "";
   $("#widgetDialog").showModal();
+}
+
+function move(list, from, to) {
+  if (to < 0 || to >= list.length) return;
+  list.splice(to, 0, ...list.splice(from, 1));
+  drawLinks();
+}
+
+function drawLinks() {
+  const sections = form.sections;
+  const button = (textContent, label, onclick, disabled = false) => {
+    const b = el("button", { type: "button", className: "small", textContent, title: label, onclick, disabled });
+    b.setAttribute("aria-label", label);
+    return b;
+  };
+  const field = (object, key, placeholder) => {
+    const input = el("input", { value: object[key] || "", placeholder });
+    input.setAttribute("aria-label", placeholder);
+    input.oninput = () => { object[key] = input.value; };
+    return input;
+  };
+  const blocks = (sections || []).map((section, s) => {
+    const items = (section.items ||= []);
+    const head = s === 0 ? [el("strong", { textContent: "Not in a sublist" })] : [
+      field(section, "name", "Sublist name"),
+      button("↑", "Move sublist up", () => move(sections, s, s - 1), s === 1),
+      button("↓", "Move sublist down", () => move(sections, s, s + 1), s === sections.length - 1),
+      button("Delete", "Delete sublist and its links", () => {
+        if (items.length && !confirm(`Delete "${section.name}" and its ${items.length} links?`)) return;
+        sections.splice(s, 1);
+        drawLinks();
+      })
+    ];
+    const rows = items.map((item, i) => {
+      const to = el("select", { title: "Move to sublist" }, ...sections.map((g, n) =>
+        new Option(n === 0 ? "No sublist" : g.name || "New sublist", n)));
+      to.setAttribute("aria-label", "Move to sublist");
+      to.value = s;
+      to.onchange = () => { sections[to.value].items.push(...items.splice(i, 1)); drawLinks(); };
+      return el("div", { className: "link-row" }, field(item, "name", "Name"), field(item, "url", "URL or domain"), to,
+        button("↑", "Move up", () => move(items, i, i - 1), i === 0),
+        button("↓", "Move down", () => move(items, i, i + 1), i === items.length - 1),
+        button("×", "Remove link", () => { items.splice(i, 1); drawLinks(); }));
+    });
+    const add = button("+ Add link", "Add a link here", () => {
+      items.push({ name: "", url: "" });
+      drawLinks();
+      $("#linkEditor").children[s].querySelector(".link-row:last-of-type input").focus();
+    });
+    return el("div", { className: "link-section" }, el("div", { className: "section-head" }, ...head), ...rows, add);
+  });
+  if (sections) blocks.push(button("+ New sublist", "Add a sublist", () => {
+    sections.push({ name: "", items: [] });
+    drawLinks();
+    $("#linkEditor").children[sections.length - 1].querySelector("input").focus();
+  }));
+  $("#linkEditor").replaceChildren(...blocks);
+}
+
+// Checks the editor's contents and drops rows left completely empty.
+function readLinks() {
+  const names = new Set();
+  return form.sections.map((section, s) => {
+    const name = s === 0 ? null : (section.name || "").trim();
+    if (s > 0) {
+      if (!name) throw new Error("Give every sublist a name.");
+      if (names.has(name.toLowerCase())) throw new Error(`There are two sublists called "${name}".`);
+      names.add(name.toLowerCase());
+    }
+    const items = section.items.map((item) => ({ ...item, name: (item.name || "").trim(), url: (item.url || "").trim() }))
+      .filter((item) => item.name || item.url);
+    for (const item of items) {
+      if (!item.name || !item.url) throw new Error("Every link needs a name and a URL.");
+      if (toUrl(item.url) === "#") throw new Error(`"${item.url}" is not a web address.`);
+    }
+    return { ...section, name, items };
+  });
 }
 
 async function searchCity() {
@@ -129,8 +210,13 @@ async function saveWidget() {
 
   const listName = type === "news" ? "feeds" : "items";
   if (PRESETS[type]) widget[listName] = choices.filter((c) => c.checked).map((c) => c.item);
+  if (form.sections) {
+    const [loose, ...groups] = readLinks();
+    widget.items = loose.items;
+    widget.groups = groups;
+  }
   const name = $("#customName").value.trim(), url = $("#customUrl").value.trim();
-  if (name || url) {
+  if (!form.sections && (name || url)) {
     if (!name || !url) throw new Error("Fill in both the name and the URL.");
     if (toUrl(url) === "#") throw new Error("That URL is not a web address.");
     (widget[listName] ||= []).push({ name, url });

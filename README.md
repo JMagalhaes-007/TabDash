@@ -1,76 +1,152 @@
-# TabDash
+<h1 align="center">TabDash</h1>
 
-A Matrix-style new-tab dashboard for Firefox. It runs entirely as an extension, with no server to host.
+<p align="center">A customisable new-tab dashboard for Firefox. It runs as an extension, with no server to host.</p>
+
+![TabDash with the Matrix theme](docs/screenshots/dashboard.png)
 
 Inspired by [Homepage](https://github.com/gethomepage/homepage) and [Glance](https://github.com/glanceapp/glance).
 
+*Screenshots use sample weather, news and service data.*
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Using TabDash](#using-tabdash)
+- [Themes and animations](#themes-and-animations)
+- [Where your data is kept](#where-your-data-is-kept)
+- [Privacy and permissions](#privacy-and-permissions)
+- [How it works](#how-it-works)
+
 ## Features
 
-- **Add widget** list, with a settings form for each widget: weather and clocks by city name, news feeds, services, to-do, calendar, notes
-- **Links** with site icons, organised into foldable sublists (Movies, Social, or your own)
-- **Service status**: response time for any web address, or the official status from Statuspage sites such as GitHub and Cloudflare
-- **News** from any RSS or Atom feed
-- **Weather** from [Open-Meteo](https://open-meteo.com/), no API key needed
-- **Notes**, a clock and a search bar
-- **Themes**: eight built in, including Matrix, Cyberpunk, Navy Blue and Dark, plus colour pickers and theme upload
-- **Grid layout**: move and resize widgets with **Arrange**
-- **Multiple clocks** in any time zone
-- **Customisable** widgets, columns, colours and CSS
-- **Move to another PC**: export your whole setup, including notes and to-dos, to one file and import it elsewhere
+| Widget | What it does |
+|---|---|
+| 🔗 Links | Your sites with icons, in foldable sublists |
+| ⛅ Weather | Forecast for any city |
+| 🕒 Clock | Time in any city |
+| 📰 News | Headlines from RSS or Atom feeds |
+| 📡 Services | Shows what is online |
+| ✅ To-do | A simple checklist |
+| 📅 Calendar | This month at a glance |
+| 📝 Notes | A scratchpad that saves as you type |
+
+Also: a movable and resizable grid, eight built-in themes, custom backgrounds, a choice of search engine, and export/import of your whole setup.
 
 ## Install
 
-Requires Firefox 140 or newer.
+Requires **Firefox 140** or newer.
 
-1. Download or clone this repository.
-2. Open `about:debugging#/runtime/this-firefox`.
-3. Click **Load Temporary Add-on** and select `manifest.json`.
+### Try it
+
+1. Click **Code → Download ZIP** on this page and unzip it.
+2. Open `about:debugging#/runtime/this-firefox` in Firefox.
+3. Click **Load Temporary Add-on** and select `tabdash/manifest.json`.
 4. Open a new tab.
 
-A temporary add-on is removed when Firefox closes. For a permanent install, zip the files (with `manifest.json` at the top level) and get the zip signed as an unlisted add-on at [addons.mozilla.org](https://addons.mozilla.org/developers/).
+A temporary add-on is removed when Firefox closes.
 
-## Customise
+### Install permanently
 
-Click **Customize** to add or remove links, services and feeds. The text box in the same window holds the full configuration.
+1. Zip the **contents** of the `tabdash` folder, so that `manifest.json` is at the top level of the zip.
+2. Upload it at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) and choose **On your own** (unlisted).
+3. Download the signed `.xpi` and open it in Firefox.
 
-Widget types are `links`, `status`, `news`, `weather`, `notes`, `clock`, `todo` and `calendar`. Positions use a 12-column grid (`x`, `y`, `w`, `h`). A links widget with sublists looks like this:
+## Using TabDash
+
+### Add a widget
+
+Click **+ Add widget** and pick one from the list.
+
+![List of widgets](docs/screenshots/add-widget.png)
+
+For weather and clocks, type a city and choose the right match.
+
+![Searching for Paris](docs/screenshots/city-search.png)
+
+### Edit links and sublists
+
+Hover over a links widget and click **⚙**. You can rename links, change their addresses, reorder them, move them between sublists, and create, rename, reorder or delete sublists. Click **Save** when you're done.
+
+![Link editor](docs/screenshots/link-editor.png)
+
+### Arrange the layout
+
+Click **Arrange**. Drag a title to move a widget, or its bottom-right corner to resize it. With a title focused, arrow keys move the widget and Shift + arrow keys resize it. Click **Done** to finish.
+
+### Monitor your own services
+
+Edit a Services widget and add a name and address, such as `http://192.168.1.1`. TabDash shows the response time. GitHub, Cloudflare, Discord and Reddit presets show their official status.
+
+### Change the search engine
+
+Open **Customize → Search**. Choose your Firefox default, one of the listed engines, or enter your own address with `%s` where the search words go.
+
+## Themes and animations
+
+Open **Customize** to pick a theme, change its colours, or upload and export theme files.
+
+![Customize window](docs/screenshots/themes.png)
+
+![Navy Blue theme](docs/screenshots/navy-theme.png)
+
+**Background animation** options:
+
+- Matrix code, snow, twinkling stars or bubbles
+- **My own particles:** your symbols or emoji, with direction, speed, amount and size
+- **My own GIF or video:** a GIF, image, MP4 or WebM up to 25 MB
+
+Use **Strength** to make the background fainter or bolder. Drawn animations stay off if your system asks for reduced motion.
+
+A theme file looks like this:
 
 ```json
 {
-  "type": "links",
-  "title": "My domains",
-  "x": 0, "y": 0, "w": 4, "h": 10,
-  "items": [{ "name": "GitHub", "url": "github.com" }],
-  "groups": [
-    { "name": "Movies", "items": [{ "name": "IMDb", "url": "imdb.com" }] }
-  ]
+  "background": "#010a03",
+  "card": "#04140ae0",
+  "text": "#b8ffc8",
+  "accent": "#00ff66",
+  "effects": true,
+  "animation": "custom",
+  "particles": { "chars": "♥★", "direction": "up", "speed": 3, "amount": 60, "size": 18 },
+  "customCss": ""
 }
 ```
 
-To monitor a Statuspage service, add `"kind": "statuspage"` and use its `/api/v2/status.json` address.
+Theme files can include CSS, which can load content from other sites, so only upload themes you trust. GIFs and videos are not part of theme files.
 
-### Themes
+## Where your data is kept
 
-Pick a theme or change its colours under **Customize → Theme**. **Export theme** saves it as a file that others can load with **Upload theme**. A theme file looks like this:
+Everything is stored in your Firefox profile, on your computer. It does not sync between devices.
 
-```json
-{ "background": "#010a03", "card": "#04140ae0", "text": "#b8ffc8", "accent": "#00ff66", "rain": true, "effects": true, "customCss": "" }
-```
+Removing the extension deletes it. To back up or move to another PC:
 
-Theme files can include CSS, which can load content from other sites, so only upload themes you trust.
+1. Open **Customize → Export my setup**.
+2. On the other PC, install TabDash and open **Customize → Import a setup**.
 
-The weather widget defaults to Porto. Use its ⚙ button to pick another city, or **Add widget** for more.
+The export holds your notes and to-dos as readable text, so keep it private.
 
 ## Privacy and permissions
 
-Settings and notes are stored locally in Firefox, and the extension has no analytics.
+TabDash has no account and no analytics.
 
-It asks for access to all websites so it can check your services and read your feeds. It connects to the sites in your links (for icons), your services, your feeds and Open-Meteo (including the city names you search).
+| Permission | Why |
+|---|---|
+| Access to all websites | Check services, read feeds and load site icons |
+| Storage, unlimited storage | Save your settings and background file |
+| Search | Search with your Firefox default engine |
 
-## Move to another PC
+It connects to the sites in your links (for icons), your services, your feeds, your search engine and [Open-Meteo](https://open-meteo.com/) (weather and city search).
 
-1. On the old PC, open **Customize → Export my setup**.
-2. Copy the file to the new PC and install TabDash there.
-3. Open **Customize → Import a setup** and pick the file.
+## How it works
 
-The file contains your notes and to-dos as plain text, so don't share or publish it.
+TabDash is plain HTML, CSS and JavaScript, with no build step.
+
+| File in `tabdash/` | Purpose |
+|---|---|
+| `manifest.json` | Tells Firefox to replace the new-tab page |
+| `newtab.html`, `style.css` | Page and design |
+| `newtab.js` | Widgets, layout, themes, animations, backup |
+| `picker.js` | Widget picker and editors |
+| `themes.js`, `defaults.js` | Built-in themes and starting setup |
+| `background.js` | Opens TabDash from the toolbar button |

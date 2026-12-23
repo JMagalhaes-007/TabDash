@@ -217,7 +217,8 @@ function render(force = false) {
   const t = { ...DEFAULTS.theme, ...config.theme };
   for (const k of ["background", "card", "text", "accent"]) document.documentElement.style.setProperty("--" + k, t[k]);
   $("#custom").textContent = t.customCss || "";
-  startRain(t.rain);
+  startBackground(t);
+  $("#q").placeholder = `Search with ${engineName() === "Custom" ? "your search engine" : engineName()} or type a domain`;
   document.body.classList.toggle("plain", t.effects === false);
   ensureLayout(config.widgets);
   const cards = [];
@@ -337,34 +338,84 @@ function showTime(body) {
   } catch { body.querySelector(".time").textContent = "Unknown time zone"; }
 }
 
-let rainTimer;
-function startRain(enabled) {
+const ANIMATIONS = ["matrix", "snow", "stars", "bubbles", "custom", "media", "none"];
+const PARTICLES = { chars: "♥★", direction: "down", speed: 3, amount: 60, size: 18 };
+const BUILT_IN = {
+  snow: { chars: "❄•", direction: "down", speed: 2, amount: 90, size: 14 },
+  stars: { chars: "✦·", direction: "none", speed: 3, amount: 120, size: 12 },
+  bubbles: { chars: "○", direction: "up", speed: 2, amount: 45, size: 26 }
+};
+const DIRECTIONS = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0], none: [0, 0] };
+// Themes from older versions only say whether the falling code is on.
+const animationOf = (t) => (ANIMATIONS.includes(t.animation) ? t.animation : t.rain === false ? "none" : "matrix");
+
+let rainTimer, mediaUrl;
+function startBackground(t) {
   clearInterval(rainTimer);
-  const canvas = $("#rain"), ctx = canvas.getContext("2d");
-  canvas.hidden = !enabled || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const type = animationOf(t), canvas = $("#rain"), ctx = canvas.getContext("2d");
+  const strength = clamp(t.strength || 20, 5, 100) / 100;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  showMedia(type === "media", strength, still);
+  canvas.hidden = still || type === "none" || type === "media";
   if (canvas.hidden) return;
-  const size = 16, glyphs = "アイウエオカキクケコサシスセソタチツテト0123456789";
-  let drops = [];
+  canvas.style.opacity = strength;
+  const p = type === "custom" ? { ...PARTICLES, ...t.particles } : BUILT_IN[type];
+  const glyphs = [...(type === "matrix" ? "アイウエオカキクケコサシスセソタチツテト0123456789" : p.chars || "•")];
+  const pick = () => glyphs[Math.floor(Math.random() * glyphs.length)];
+  const size = type === "matrix" ? 16 : clamp(p.size, 8, 48);
+  let items = [];
   const resize = () => {
     canvas.width = innerWidth; canvas.height = innerHeight;
-    drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => Math.random() * -50);
+    items = type === "matrix"
+      ? Array.from({ length: Math.ceil(innerWidth / size) }, () => Math.random() * -50)
+      : Array.from({ length: clamp(p.amount, 10, 300) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+          glyph: pick(), pace: 0.5 + Math.random(), phase: Math.random() * 6 }));
   };
   resize();
   onresize = resize;
   rainTimer = setInterval(() => {
     if (document.hidden) return;
-    // Fade the previous frame to leave trails.
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = "rgba(0,0,0,0.08)";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent");
+    const color = getComputedStyle(document.documentElement).getPropertyValue("--accent");
     ctx.font = size + "px monospace";
-    drops.forEach((y, i) => {
-      ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * size, y * size);
-      drops[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
-    });
+    if (type === "matrix") {
+      // Fade the previous frame to leave trails.
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0,0,0,0.08)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = color;
+      items.forEach((y, i) => {
+        ctx.fillText(pick(), i * size, y * size);
+        items[i] = y * size > canvas.height && Math.random() > 0.975 ? 0 : y + 1;
+      });
+      return;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = color;
+    const [dx, dy] = DIRECTIONS[p.direction] || DIRECTIONS.down;
+    const wrap = (v, max) => ((v + size) % (max + size * 2) + max + size * 2) % (max + size * 2) - size;
+    for (const q of items) {
+      q.x = wrap(q.x + dx * q.pace * clamp(p.speed, 1, 10), canvas.width);
+      q.y = wrap(q.y + dy * q.pace * clamp(p.speed, 1, 10), canvas.height);
+      ctx.globalAlpha = type === "stars" ? 0.5 + 0.5 * Math.sin((q.phase += 0.04 * q.pace * p.speed)) : 1;
+      ctx.fillText(q.glyph, q.x, q.y);
+    }
+    ctx.globalAlpha = 1;
   }, 60);
+}
+
+async function showMedia(wanted, strength, still) {
+  const file = wanted ? (await store.get("bgMedia")).bgMedia : null;
+  const video = file?.type.startsWith("video/");
+  const image = $("#bgImage"), movie = $("#bgVideo");
+  if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+  mediaUrl = file ? URL.createObjectURL(file) : null;
+  image.hidden = !file || video;
+  movie.hidden = !file || !video;
+  image.style.opacity = movie.style.opacity = strength;
+  if (image.hidden) image.removeAttribute("src"); else image.src = mediaUrl;
+  if (movie.hidden) movie.removeAttribute("src");
+  else { movie.muted = true; movie.src = mediaUrl; if (!still) movie.play().catch(() => {}); }
 }
 
 // Settings saved by version 1.0 get the new look and the example sublists.
@@ -380,7 +431,6 @@ function upgrade(saved) {
 
 function tick() {
   const now = new Date();
-  $("#clock").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const hour = now.getHours();
   $("#greeting").textContent = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
@@ -407,6 +457,7 @@ function fillEditor() {
   if ([...$("#addWidget").options].some((o) => o.value === selected)) $("#addWidget").value = selected;
   showGroupField(group);
   fillTheme();
+  fillSearch();
   fillEntries();
 }
 
@@ -423,11 +474,38 @@ function showGroupField(selected = "") {
   $("#newGroup").hidden = select.hidden || select.value !== "new";
 }
 
+const ENGINES = {
+  DuckDuckGo: "https://duckduckgo.com/?q=",
+  Google: "https://www.google.com/search?q=",
+  Bing: "https://www.bing.com/search?q=",
+  "Brave Search": "https://search.brave.com/search?q=",
+  Startpage: "https://www.startpage.com/do/search?q=",
+  Ecosia: "https://www.ecosia.org/search?q=",
+  Wikipedia: "https://en.wikipedia.org/w/index.php?search="
+};
+const engineName = () => config.searchUrl === "firefox" ? "Firefox default"
+  : Object.keys(ENGINES).find((n) => ENGINES[n] === (config.searchUrl || DEFAULTS.searchUrl)) || "Custom";
+
+function fillSearch() {
+  $("#engine").replaceChildren(...["Firefox default", ...Object.keys(ENGINES), "Custom"].map((n) => new Option(n, n)));
+  $("#engine").value = engineName();
+  $("#engineUrl").hidden = engineName() !== "Custom";
+  $("#engineUrl").value = engineName() === "Custom" ? config.searchUrl : "";
+}
+
+const setEngine = (searchUrl) => trySave(() => ({ ...draft(), searchUrl }));
+
 const COLORS = ["background", "card", "text", "accent"];
 const isColor = (v) => typeof v === "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v);
 
 function fillTheme() {
   const t = { ...DEFAULTS.theme, effects: true, ...config.theme };
+  t.animation = animationOf(t);
+  $("#animation").value = t.animation;
+  $("#strength").value = t.strength || 20;
+  const p = { ...PARTICLES, ...t.particles };
+  for (const k of Object.keys(PARTICLES)) $("#" + k).value = p[k];
+  $("#particleFields").hidden = t.animation !== "custom";
   const all = [...Object.entries(THEMES), ...Object.entries(config.myThemes || {})];
   const current = all.find(([, theme]) => Object.entries(theme).every(([k, v]) => String(t[k] ?? "").toLowerCase() === String(v).toLowerCase()))?.[0];
   const scroll = $("#gallery").scrollLeft;
@@ -446,6 +524,7 @@ function fillTheme() {
 const setTheme = (changes) => trySave(() => {
   const next = draft();
   next.theme = { ...next.theme, style: "custom", ...changes };
+  if ("rain" in changes && !changes.animation) next.theme.animation = changes.rain ? "matrix" : "none";
   return next;
 });
 
@@ -456,6 +535,10 @@ function readTheme(data) {
   for (const k of COLORS) if (isColor(source[k])) theme[k] = source[k];
   if (!Object.keys(theme).length) throw new Error("That file has no theme colours.");
   for (const k of ["rain", "effects"]) if (typeof source[k] === "boolean") theme[k] = source[k];
+  if (ANIMATIONS.includes(source.animation)) theme.animation = source.animation;
+  else if (theme.rain !== undefined) theme.animation = theme.rain ? "matrix" : "none";
+  if (Number.isFinite(source.strength)) theme.strength = source.strength;
+  if (source.particles && typeof source.particles === "object") theme.particles = { ...PARTICLES, ...source.particles, chars: String(source.particles.chars || "•").slice(0, 40) };
   theme.customCss = typeof source.customCss === "string" ? source.customCss : "";
   return theme;
 }
@@ -556,7 +639,12 @@ const isUserData = (key) => /^(notes|todo):/.test(key);
 async function exportSetup() {
   const all = await store.get(null);
   const data = Object.fromEntries(Object.entries(all).filter(([key]) => isUserData(key)));
-  download(`tabdash-setup-${new Date().toISOString().slice(0, 10)}.json`, { app: "tabdash", config, data });
+  const media = all.bgMedia && await new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(all.bgMedia);
+  });
+  download(`tabdash-setup-${new Date().toISOString().slice(0, 10)}.json`, { app: "tabdash", config, data, media });
 }
 
 async function importSetup(file) {
@@ -569,6 +657,8 @@ async function importSetup(file) {
     const data = Object.entries(parsed.data || {}).filter(([key]) => isUserData(key));
     await store.remove(Object.keys(await store.get(null)).filter(isUserData));
     await store.set(Object.fromEntries(data));
+    await store.remove("bgMedia");
+    if (/^data:(image|video)\//.test(parsed.media)) await store.set({ bgMedia: await (await fetch(parsed.media)).blob() });
   }
   await save(next);
   return true;
@@ -605,6 +695,33 @@ for (const input of document.querySelectorAll("[data-color]")) input.onchange = 
   setTheme({ [key]: input.value + alpha });
 };
 for (const input of document.querySelectorAll("[data-flag]")) input.onchange = () => setTheme({ [input.dataset.flag]: input.checked });
+$("#engine").onchange = () => {
+  const name = $("#engine").value;
+  if (name !== "Custom") return setEngine(name === "Firefox default" ? "firefox" : ENGINES[name]);
+  $("#engineUrl").hidden = false;
+  $("#engineUrl").focus();
+};
+$("#engineUrl").onchange = async () => {
+  const url = $("#engineUrl").value.trim();
+  if (!/^https?:\/\//i.test(url)) $("#error").textContent = "The search address must start with https://";
+  else if (await setEngine(url)) toast("Search engine saved");
+};
+$("#animation").onchange = () => setTheme({ animation: $("#animation").value });
+$("#strength").onchange = () => setTheme({ strength: Number($("#strength").value) });
+for (const k of Object.keys(PARTICLES)) $("#" + k).onchange = () => setTheme({ particles:
+  Object.fromEntries(Object.entries(PARTICLES).map(([key, v]) => [key, typeof v === "number" ? Number($("#" + key).value) : $("#" + key).value])) });
+$("#media").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!/^(image|video)\//.test(file.type) || file.size > 25e6) {
+    $("#error").textContent = "Pick a GIF, image, MP4 or WebM under 25 MB.";
+    return;
+  }
+  await store.set({ bgMedia: file });
+  if (await setTheme({ animation: "media" })) toast("> Background applied");
+};
+$("#mediaRemove").onclick = async () => { await store.remove("bgMedia"); setTheme({ animation: "none" }); };
 $("#themeFile").onchange = async (e) => {
   const file = e.target.files[0];
   if (file) {
@@ -619,7 +736,12 @@ $("#search").onsubmit = (e) => {
   e.preventDefault();
   const q = $("#q").value.trim();
   if (!q) return;
-  location.href = /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(q) ? toUrl(q) : (config.searchUrl || DEFAULTS.searchUrl) + encodeURIComponent(q);
+  if (/^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(q)) location.href = toUrl(q);
+  else if (config.searchUrl === "firefox") browser.search.query({ text: q, disposition: "CURRENT_TAB" });
+  else {
+    const url = config.searchUrl || DEFAULTS.searchUrl, query = encodeURIComponent(q);
+    location.href = url.includes("%s") ? url.replace("%s", () => query) : url + query;
+  }
 };
 
 $("#arrange").onclick = () => {

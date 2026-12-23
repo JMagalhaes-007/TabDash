@@ -11,8 +11,7 @@ body.plain::before { display: none; }
 
 header { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
 .now { display: flex; align-items: center; gap: 16px; }
-#clock { font-size: 44px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
-#greeting { font-weight: 600; font-size: 16px; }
+#greeting { font-weight: 600; font-size: 22px; }
 #search { flex: 1; min-width: 220px; }
 #q { width: 100%; padding: 13px 22px; border-radius: 999px; }
 
@@ -124,3 +123,17 @@ fieldset details { width: 100%; }
   .tools { opacity: 1; }
   #arrange { display: none; }
 }
+
+.backdrop { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; }
+#particleFields { display: flex; flex-wrap: wrap; gap: 10px 14px; width: 100%; }
+#chars { width: 140px; }
+
+#widgetDialog.wide { width: min(780px, 94vw); }
+#linkEditor:empty { display: none; }
+.link-section { padding: 12px; border: 1px solid var(--line); border-radius: 16px; margin-bottom: 10px; }
+.section-head, .link-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+#widgetForm .link-row input, #widgetForm .section-head input { width: auto; min-width: 0; flex: 1; }
+#widgetForm .link-row select { max-width: 130px; }
+button.small { padding: 5px 11px; }
+button:disabled { opacity: .3; cursor: default; }
+@media (max-width: 600px) { .link-row { flex-wrap: wrap; } }
