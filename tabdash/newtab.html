@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Tab</title>
+<link rel="stylesheet" href="style.css">
+<style id="custom"></style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div id="toast" role="status"></div>
+<header>
+  <div><div id="clock"></div><div id="date"></div></div>
+  <form id="search"><input id="q" type="search" placeholder="Search the web or type a domain" autocomplete="off"></form>
+  <div class="actions"><button id="refresh">Refresh</button><button id="edit">Customize</button></div>
+</header>
+<main id="grid"></main>
+<dialog id="settings">
+  <h2>Customize</h2>
+  <form id="add">
+    <select id="addWidget"></select>
+    <select id="addGroup" aria-label="Sublist"></select>
+    <input id="newGroup" placeholder="New sublist name" aria-label="New sublist name" hidden>
+    <input id="addName" placeholder="Name">
+    <input id="addUrl" placeholder="URL or domain">
+    <button>Add</button>
+  </form>
+  <details><summary>Remove entries</summary><ul id="entries"></ul></details>
+  <p class="hint">Or edit everything below. Widget types: links, status, news, weather, notes. Change their order, column, title and contents.</p>
+  <textarea id="json" spellcheck="false"></textarea>
+  <div id="error"></div>
+  <div class="actions">
+    <button id="save">Save</button><button id="cancel">Close</button>
+    <button id="export">Export backup</button>
+    <label class="button">Import<input id="import" type="file" accept=".json" hidden></label>
+    <button id="reset">Restore defaults</button>
+  </div>
+</dialog>
+<script src="defaults.js"></script>
+<script src="newtab.js"></script>
+</body>
+</html>
