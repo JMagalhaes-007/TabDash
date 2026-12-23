@@ -12,11 +12,36 @@
 <header>
   <div><div id="clock"></div><div id="date"></div></div>
   <form id="search"><input id="q" type="search" placeholder="Search the web or type a domain" autocomplete="off"></form>
-  <div class="actions"><button id="refresh">Refresh</button><button id="edit">Customize</button></div>
+  <div class="actions"><button id="refresh">Refresh</button><button id="arrange" aria-pressed="false">Arrange</button><button id="edit">Customize</button></div>
 </header>
 <main id="grid"></main>
 <dialog id="settings">
   <h2>Customize</h2>
+  <fieldset>
+    <legend>Theme</legend>
+    <div class="carousel">
+      <button type="button" data-scroll="-1" aria-label="Previous themes">&lt;</button>
+      <div id="gallery"></div>
+      <button type="button" data-scroll="1" aria-label="Next themes">&gt;</button>
+    </div>
+    <label>Background <input type="color" data-color="background"></label>
+    <label>Panels <input type="color" data-color="card"></label>
+    <label>Text <input type="color" data-color="text"></label>
+    <label>Accent <input type="color" data-color="accent"></label>
+    <label><input type="checkbox" data-flag="rain"> Falling code</label>
+    <label><input type="checkbox" data-flag="effects"> Glow and scanlines</label>
+    <label class="button">Upload theme<input id="themeFile" type="file" accept=".json" hidden></label>
+    <button type="button" id="themeExport">Export theme</button>
+  </fieldset>
+  <form id="widgetForm">
+    <select id="widgetType" aria-label="Widget type">
+      <option value="clock">Clock</option><option value="links">Links</option><option value="status">Services</option>
+      <option value="news">News</option><option value="notes">Notes</option>
+    </select>
+    <input id="widgetTitle" placeholder="Title, e.g. Tokyo">
+    <select id="zone" aria-label="Time zone"></select>
+    <button>Add widget</button>
+  </form>
   <form id="add">
     <select id="addWidget"></select>
     <select id="addGroup" aria-label="Sublist"></select>
@@ -26,7 +51,7 @@
     <button>Add</button>
   </form>
   <details><summary>Remove entries</summary><ul id="entries"></ul></details>
-  <p class="hint">Or edit everything below. Widget types: links, status, news, weather, notes. Change their order, column, title and contents.</p>
+  <p class="hint">Or edit everything below. Widget types: links, status, news, weather, notes, clock. x, y, w and h set the position and size.</p>
   <textarea id="json" spellcheck="false"></textarea>
   <div id="error"></div>
   <div class="actions">
@@ -36,6 +61,7 @@
     <button id="reset">Restore defaults</button>
   </div>
 </dialog>
+<script src="themes.js"></script>
 <script src="defaults.js"></script>
 <script src="newtab.js"></script>
 </body>

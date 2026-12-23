@@ -91,6 +91,12 @@ const widgets = {
     } catch { body.textContent = "Weather unavailable"; }
   },
 
+  clock(w, body) {
+    body.append(el("div", { className: "big time" }), el("div", { className: "muted day" }));
+    body.dataset.zone = w.timeZone || "";
+    showTime(body);
+  },
+
   notes(w, body) {
     const key = "notes:" + w.title;
     const area = el("textarea", { placeholder: "Write something...", rows: 5 });
@@ -150,16 +156,121 @@ function render(force = false) {
   for (const k of ["background", "card", "text", "accent"]) document.documentElement.style.setProperty("--" + k, t[k]);
   $("#custom").textContent = t.customCss || "";
   startRain(t.rain);
-  const columns = Array.from({ length: Math.min(6, Math.max(1, t.columns | 0)) }, () => el("div", { className: "column" }));
-  for (const w of config.widgets) {
-    if (!Object.hasOwn(widgets, w.type)) continue;
+  document.body.classList.toggle("plain", t.effects === false);
+  ensureLayout(config.widgets);
+  const cards = [];
+  config.widgets.forEach((w, i) => {
+    if (!Object.hasOwn(widgets, w.type)) return;
     const body = el("div", { className: "body" });
-    columns[Math.min(columns.length, Math.max(1, w.column | 0 || 1)) - 1]
-      .append(el("section", {}, el("h2", { textContent: w.title || w.type }), body));
+    const title = el("h2", { textContent: w.title || w.type, tabIndex: arranging ? 0 : -1 });
+    const remove = el("button", { className: "remove", type: "button", textContent: "x", title: "Remove widget" });
+    const grip = el("div", { className: "grip", title: "Drag to resize" });
+    const card = el("section", {}, title, remove, body, grip);
+    place(card, w);
+    title.onpointerdown = (e) => drag(e, i, card, false);
+    grip.onpointerdown = (e) => drag(e, i, card, true);
+    title.onkeydown = (e) => nudge(e, i);
+    remove.onclick = () => {
+      if (!confirm(`Remove the "${w.title || w.type}" widget?`)) return;
+      config.widgets.splice(i, 1);
+      store.set({ config });
+      render();
+    };
+    cards[i] = card;
     widgets[w.type](w, body, force);
+  });
+  $("#grid").replaceChildren(...cards.filter(Boolean));
+}
+
+const COLS = 12;
+const HEIGHTS = { links: 10, notes: 4, status: 5, weather: 3, news: 10, clock: 3 };
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const clamp = (v, min, max) => Math.min(max, Math.max(min, Math.round(v) || min));
+let arranging = false;
+
+// Gives a position to widgets that have none, keeping the old column order.
+function ensureLayout(list) {
+  const placed = list.filter((w) => Number.isFinite(w.x) && Number.isFinite(w.y));
+  const width = Math.floor(COLS / clamp(config.theme?.columns || 3, 1, 4));
+  for (const w of list) {
+    w.w = clamp(w.w || width, 2, COLS);
+    w.h = clamp(w.h || HEIGHTS[w.type] || 4, 2, 40);
+    if (placed.includes(w)) { w.x = clamp(w.x, 0, COLS - w.w); w.y = clamp(w.y, 0, 500); continue; }
+    w.x = Math.min(COLS - w.w, (clamp(w.column || 1, 1, 4) - 1) * width);
+    w.y = 0;
+    while (placed.some((o) => overlaps(w, o))) w.y++;
+    placed.push(w);
   }
-  $("#grid").style.gridTemplateColumns = `repeat(${columns.length}, minmax(0, 1fr))`;
-  $("#grid").replaceChildren(...columns);
+}
+
+function place(card, w) {
+  card.style.gridColumn = `${w.x + 1} / span ${w.w}`;
+  card.style.gridRow = `${w.y + 1} / span ${w.h}`;
+}
+
+// The widget just moved stays put; anything under it shifts down.
+function settle(index) {
+  const placed = [config.widgets[index]];
+  const others = config.widgets.filter((_, i) => i !== index).sort((a, b) => a.y - b.y || a.x - b.x);
+  for (const w of others) {
+    while (placed.some((o) => overlaps(w, o))) w.y++;
+    placed.push(w);
+  }
+  store.set({ config });
+  const cards = [...$("#grid").children];
+  config.widgets.filter((w) => Object.hasOwn(widgets, w.type)).forEach((w, i) => place(cards[i], w));
+}
+
+function drag(e, index, card, resize) {
+  if (!arranging || e.button !== 0) return;
+  e.preventDefault();
+  const w = config.widgets[index], start = { ...w, px: e.pageX, py: e.pageY };
+  const gap = parseFloat(getComputedStyle($("#grid")).columnGap);
+  const cellX = ($("#grid").clientWidth + gap) / COLS, cellY = 40 + gap;
+  const move = (ev) => {
+    const dx = Math.round((ev.pageX - start.px) / cellX), dy = Math.round((ev.pageY - start.py) / cellY);
+    if (resize) {
+      w.w = clamp(start.w + dx, 2, COLS - w.x);
+      w.h = clamp(start.h + dy, 2, 40);
+    } else {
+      w.x = clamp(start.x + dx, 0, COLS - w.w);
+      w.y = clamp(start.y + dy, 0, 500);
+    }
+    place(card, w);
+  };
+  const stop = () => {
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", stop);
+    removeEventListener("pointercancel", stop);
+    settle(index);
+  };
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", stop);
+  addEventListener("pointercancel", stop);
+}
+
+// Arrow keys move the focused widget; with Shift they resize it.
+function nudge(e, index) {
+  const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!arranging || !step) return;
+  e.preventDefault();
+  const w = config.widgets[index];
+  if (e.shiftKey) {
+    w.w = clamp(w.w + step[0], 2, COLS - w.x);
+    w.h = clamp(w.h + step[1], 2, 40);
+  } else {
+    w.x = clamp(w.x + step[0], 0, COLS - w.w);
+    w.y = clamp(w.y + step[1], 0, 500);
+  }
+  settle(index);
+}
+
+function showTime(body) {
+  const zone = body.dataset.zone || undefined, now = new Date();
+  try {
+    body.querySelector(".time").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: zone });
+    body.querySelector(".day").textContent = now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", timeZone: zone });
+  } catch { body.querySelector(".time").textContent = "Unknown time zone"; }
 }
 
 let rainTimer;
@@ -207,6 +318,7 @@ function tick() {
   const now = new Date();
   $("#clock").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  for (const body of document.querySelectorAll("[data-zone]")) showTime(body);
 }
 
 async function save(next) {
@@ -228,6 +340,7 @@ function fillEditor() {
     .filter(Boolean));
   if ([...$("#addWidget").options].some((o) => o.value === selected)) $("#addWidget").value = selected;
   showGroupField(group);
+  fillTheme();
   fillEntries();
 }
 
@@ -242,6 +355,48 @@ function showGroupField(selected = "") {
   select.value = [...select.options].some((o) => o.value === selected) ? selected : "";
   select.hidden = w?.type !== "links";
   $("#newGroup").hidden = select.hidden || select.value !== "new";
+}
+
+const COLORS = ["background", "card", "text", "accent"];
+const isColor = (v) => typeof v === "string" && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v);
+
+function fillTheme() {
+  const t = { ...DEFAULTS.theme, effects: true, ...config.theme };
+  const all = [...Object.entries(THEMES), ...Object.entries(config.myThemes || {})];
+  const current = all.find(([, theme]) => Object.entries(theme).every(([k, v]) => String(t[k] ?? "").toLowerCase() === String(v).toLowerCase()))?.[0];
+  const scroll = $("#gallery").scrollLeft;
+  $("#gallery").replaceChildren(...all.map(([name, theme]) => {
+    const button = el("button", { type: "button", className: "swatch", textContent: name });
+    button.setAttribute("aria-pressed", name === current);
+    Object.assign(button.style, { background: theme.background, color: theme.text, borderColor: theme.accent });
+    button.onclick = () => setTheme({ ...theme });
+    return button;
+  }));
+  $("#gallery").scrollLeft = scroll;
+  for (const input of document.querySelectorAll("[data-color]")) input.value = String(t[input.dataset.color]).slice(0, 7);
+  for (const input of document.querySelectorAll("[data-flag]")) input.checked = !!t[input.dataset.flag];
+}
+
+const setTheme = (changes) => trySave(() => {
+  const next = draft();
+  next.theme = { ...next.theme, style: "custom", ...changes };
+  return next;
+});
+
+// Accepts only known settings, so a wrong file cannot break the page.
+function readTheme(data) {
+  const source = data?.theme || data || {};
+  const theme = {};
+  for (const k of COLORS) if (isColor(source[k])) theme[k] = source[k];
+  if (!Object.keys(theme).length) throw new Error("That file has no theme colours.");
+  for (const k of ["rain", "effects"]) if (typeof source[k] === "boolean") theme[k] = source[k];
+  theme.customCss = typeof source.customCss === "string" ? source.customCss : "";
+  return theme;
+}
+
+function download(name, data) {
+  const href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  el("a", { href, download: name }).click();
 }
 
 // Every saved entry, each with a remove button.
@@ -334,15 +489,76 @@ $("#import").onchange = async (e) => {
   if (file) await trySave(async () => JSON.parse(await file.text()));
   e.target.value = "";
 };
-$("#export").onclick = () => {
-  const href = URL.createObjectURL(new Blob([JSON.stringify(config, null, 2)], { type: "application/json" }));
-  el("a", { href, download: "tabdash-backup.json" }).click();
+$("#export").onclick = () => download("tabdash-backup.json", config);
+$("#themeExport").onclick = () => {
+  const { style, columns, ...theme } = config.theme || DEFAULTS.theme;
+  download("tabdash-theme.json", theme);
+};
+for (const button of document.querySelectorAll("[data-scroll]"))
+  button.onclick = () => $("#gallery").scrollBy({ left: button.dataset.scroll * 300, behavior: "smooth" });
+
+// Uploaded themes join the gallery under their file name.
+const addTheme = (name, theme) => trySave(() => {
+  const next = draft();
+  const label = Object.hasOwn(THEMES, name) ? name + " (mine)" : name;
+  next.myThemes = { ...next.myThemes, [label]: theme };
+  next.theme = { ...next.theme, style: "custom", ...theme };
+  return next;
+});
+for (const input of document.querySelectorAll("[data-color]")) input.onchange = () => {
+  const key = input.dataset.color;
+  // The picker has no transparency, so keep what the old colour had.
+  const alpha = String(config.theme?.[key] || "").slice(7);
+  setTheme({ [key]: input.value + alpha });
+};
+for (const input of document.querySelectorAll("[data-flag]")) input.onchange = () => setTheme({ [input.dataset.flag]: input.checked });
+$("#themeFile").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (file) {
+    let theme;
+    try { theme = readTheme(JSON.parse(await file.text())); }
+    catch (err) { $("#error").textContent = "Theme not loaded: " + err.message; }
+    if (theme && await addTheme(file.name.replace(/\.json$/i, ""), theme)) toast("> Theme applied");
+  }
+  e.target.value = "";
 };
 $("#search").onsubmit = (e) => {
   e.preventDefault();
   const q = $("#q").value.trim();
   if (!q) return;
   location.href = /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(q) ? toUrl(q) : (config.searchUrl || DEFAULTS.searchUrl) + encodeURIComponent(q);
+};
+
+const zones = Intl.supportedValuesOf("timeZone");
+$("#zone").replaceChildren(new Option("Local time", ""), ...zones.map((z) => new Option(z.replaceAll("_", " "), z)));
+$("#widgetType").onchange = () => { $("#zone").hidden = $("#widgetType").value !== "clock"; };
+$("#widgetForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const type = $("#widgetType").value, zone = $("#zone").value;
+  const added = await trySave(() => {
+    const next = draft();
+    ensureLayout(next.widgets);
+    const base = $("#widgetTitle").value.trim() ||
+      (type === "clock" && zone ? zone.split("/").pop().replaceAll("_", " ") : $("#widgetType").selectedOptions[0].text);
+    // Notes are stored by title, so titles must be unique.
+    let title = base;
+    for (let n = 2; next.widgets.some((w) => w.title === title); n++) title = `${base} ${n}`;
+    const widget = { type, title, x: 0, y: Math.max(0, ...next.widgets.map((w) => w.y + w.h)), w: type === "clock" ? 3 : 4, h: HEIGHTS[type] };
+    if (type === "clock") widget.timeZone = zone;
+    if (type === "links" || type === "status") widget.items = [];
+    if (type === "news") widget.feeds = [];
+    next.widgets.push(widget);
+    return next;
+  });
+  if (added) { $("#widgetTitle").value = ""; toast("> Widget added at the bottom"); }
+};
+$("#arrange").onclick = () => {
+  arranging = !arranging;
+  document.body.classList.toggle("arranging", arranging);
+  $("#arrange").textContent = arranging ? "Done" : "Arrange";
+  $("#arrange").setAttribute("aria-pressed", arranging);
+  for (const title of document.querySelectorAll("section h2")) title.tabIndex = arranging ? 0 : -1;
+  if (arranging) toast("> Drag a title to move, a corner to resize");
 };
 
 tick();
