@@ -4,6 +4,12 @@ A Matrix-style new-tab dashboard for Firefox. It runs entirely as an extension, 
 
 Inspired by Homepage and Glance.
 
+Try it
+
+Open about:debugging#/runtime/this-firefox in Firefox 140 or newer.
+Click Load Temporary Add-on and pick tabdash.zip.
+Open a new tab. If Firefox asks whether to keep the new page, say yes.
+
 Features
 Links with site icons, organised into foldable sublists (Movies, Social, or your own)
 Service status: response time for any web address, or the official status from Statuspage sites such as GitHub and Cloudflare
