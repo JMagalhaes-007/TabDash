@@ -458,6 +458,7 @@ function fillEditor() {
   showGroupField(group);
   fillTheme();
   fillSearch();
+  fillSync();
   fillEntries();
 }
 
@@ -633,6 +634,43 @@ $("#add").onsubmit = async (e) => {
   if (await trySave(() => addPending(draft()))) { clearAdd(); toast("> Added and saved"); $("#addName").focus(); }
 };
 $("#reset").onclick = () => { if (confirm("Replace your settings with the defaults?")) trySave(() => structuredClone(DEFAULTS)); };
+async function fillSync() {
+  const { syncOn, syncStatus } = await store.get(["syncOn", "syncStatus"]);
+  $("#syncToggle").checked = !!syncOn;
+  $("#syncChoice").hidden = true;
+  $("#syncStatus").textContent = syncOn && syncStatus
+    ? `${syncStatus.message} (${new Date(syncStatus.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : "";
+  $("#syncStatus").classList.toggle("error", !!(syncOn && syncStatus?.error));
+}
+
+async function enableSync(use) {
+  await browser.runtime.sendMessage({ type: "sync-on", use });
+  fillSync();
+}
+
+$("#syncToggle").onchange = async () => {
+  if (!$("#syncToggle").checked) {
+    await browser.runtime.sendMessage({ type: "sync-off" });
+    return fillSync();
+  }
+  const { found } = await browser.runtime.sendMessage({ type: "sync-check" });
+  if (found) $("#syncChoice").hidden = false;
+  else enableSync();
+};
+$("#useSynced").onclick = () => enableSync("synced");
+$("#useMine").onclick = () => enableSync("mine");
+
+browser.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== "local") return;
+  // A newer setup arrived from another computer.
+  if (changes.syncApplied) {
+    config = (await store.get("config")).config;
+    render();
+    if ($("#settings").open) fillEditor();
+  }
+  if (changes.syncStatus) fillSync();
+});
+
 // Notes and to-dos live outside the settings, under these keys.
 const isUserData = (key) => /^(notes|todo):/.test(key);
 

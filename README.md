@@ -31,7 +31,7 @@ Inspired by [Homepage](https://github.com/gethomepage/homepage) and [Glance](htt
 | 📅 Calendar | This month at a glance |
 | 📝 Notes | A scratchpad that saves as you type |
 
-Also: a movable and resizable grid, eight built-in themes, custom backgrounds, a choice of search engine, and export/import of your whole setup.
+Also: a movable and resizable grid, eight built-in themes, custom backgrounds, a choice of search engine, Firefox Sync, and export/import of your whole setup.
 
 ## Install
 
@@ -117,7 +117,14 @@ Theme files can include CSS, which can load content from other sites, so only up
 
 ## Where your data is kept
 
-Everything is stored in your Firefox profile, on your computer. It does not sync between devices.
+Everything is stored in your Firefox profile, on your computer.
+
+### Sync with your Firefox account
+
+1. Sign in to Firefox on each desktop computer and tick **Add-ons** in its Sync settings.
+2. Open **Customize → Firefox Sync** and turn on **Sync with my Firefox account**.
+
+Links, widgets, layout, themes, notes and to-dos sync, up to about 100 KB. Background GIFs and videos do not. If two computers change things before syncing, the newer change wins. Firefox decides when to upload, so changes may take a while to appear. Firefox for Android does not sync this data.
 
 Removing the extension deletes it. To back up or move to another PC:
 
@@ -128,7 +135,7 @@ The export holds your notes and to-dos as readable text, so keep it private.
 
 ## Privacy and permissions
 
-TabDash has no account and no analytics.
+TabDash has no account of its own and no analytics. Data leaves your computer through Firefox Sync only if you turn sync on.
 
 | Permission | Why |
 |---|---|

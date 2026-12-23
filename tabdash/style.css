@@ -137,3 +137,6 @@ fieldset details { width: 100%; }
 button.small { padding: 5px 11px; }
 button:disabled { opacity: .3; cursor: default; }
 @media (max-width: 600px) { .link-row { flex-wrap: wrap; } }
+
+#syncChoice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+fieldset > small { width: 100%; }

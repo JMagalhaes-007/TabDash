@@ -103,6 +103,17 @@
     <details><summary>Remove entries</summary><ul id="entries"></ul></details>
   </fieldset>
   <fieldset>
+    <legend>Firefox Sync</legend>
+    <label><input type="checkbox" id="syncToggle"> Sync with my Firefox account</label>
+    <div id="syncChoice" hidden>
+      <span>A synced setup already exists. Which one do you want to keep?</span>
+      <button type="button" id="useSynced">Use the synced setup</button>
+      <button type="button" id="useMine">Replace it with this PC's</button>
+    </div>
+    <small id="syncStatus" class="muted"></small>
+    <small class="muted">Sign in to Firefox and tick Add-ons in its Sync settings. Background files don't sync. If another PC already syncs, choose "Sync now" in Firefox first.</small>
+  </fieldset>
+  <fieldset>
     <legend>Move to another PC or back up</legend>
     <button type="button" id="export" class="primary">Export my setup</button>
     <label class="button">Import a setup<input id="import" type="file" accept=".json" hidden></label>
