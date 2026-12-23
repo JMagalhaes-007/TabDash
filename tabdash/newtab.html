@@ -10,13 +10,45 @@
 <canvas id="rain" aria-hidden="true"></canvas>
 <div id="toast" role="status"></div>
 <header>
-  <div><div id="clock"></div><div id="date"></div></div>
+  <div class="now"><div id="clock"></div><div><div id="greeting"></div><div id="date" class="muted"></div></div></div>
   <form id="search"><input id="q" type="search" placeholder="Search the web or type a domain" autocomplete="off"></form>
-  <div class="actions"><button id="refresh">Refresh</button><button id="arrange" aria-pressed="false">Arrange</button><button id="edit">Customize</button></div>
+  <div class="actions">
+    <button id="addButton" class="primary">+ Add widget</button>
+    <button id="arrange" aria-pressed="false">Arrange</button>
+    <button id="refresh">Refresh</button>
+    <button id="edit">Customize</button>
+  </div>
 </header>
 <main id="grid"></main>
+
+<dialog id="picker">
+  <div class="dialog-head"><h3>Add a widget</h3><button type="button" data-close>Close</button></div>
+  <div id="catalog"></div>
+</dialog>
+
+<dialog id="widgetDialog">
+  <form id="widgetForm">
+    <div class="dialog-head"><h3 id="widgetHeading"></h3><button type="button" data-close>Cancel</button></div>
+    <div id="cityField">
+      <label for="city">City</label>
+      <div class="inline"><input id="city" placeholder="e.g. Paris" autocomplete="off"><button type="button" id="citySearch">Search</button></div>
+      <small id="cityHint" class="muted"></small>
+      <div id="places" class="chips"></div>
+    </div>
+    <div id="choices" class="chips"></div>
+    <div id="customField">
+      <label id="customLabel" for="customName"></label>
+      <div class="inline"><input id="customName" placeholder="Name"><input id="customUrl" placeholder="URL or domain"></div>
+    </div>
+    <label for="widgetTitle">Title (optional)</label>
+    <input id="widgetTitle">
+    <div id="widgetError" class="error"></div>
+    <button id="widgetSave" class="primary"></button>
+  </form>
+</dialog>
+
 <dialog id="settings">
-  <h2>Customize</h2>
+  <div class="dialog-head"><h3>Customize</h3><button type="button" id="cancel">Close</button></div>
   <fieldset>
     <legend>Theme</legend>
     <div class="carousel">
@@ -29,40 +61,41 @@
     <label>Text <input type="color" data-color="text"></label>
     <label>Accent <input type="color" data-color="accent"></label>
     <label><input type="checkbox" data-flag="rain"> Falling code</label>
-    <label><input type="checkbox" data-flag="effects"> Glow and scanlines</label>
+    <label><input type="checkbox" data-flag="effects"> Glow effects</label>
     <label class="button">Upload theme<input id="themeFile" type="file" accept=".json" hidden></label>
     <button type="button" id="themeExport">Export theme</button>
   </fieldset>
-  <form id="widgetForm">
-    <select id="widgetType" aria-label="Widget type">
-      <option value="clock">Clock</option><option value="links">Links</option><option value="status">Services</option>
-      <option value="news">News</option><option value="notes">Notes</option>
-    </select>
-    <input id="widgetTitle" placeholder="Title, e.g. Tokyo">
-    <select id="zone" aria-label="Time zone"></select>
-    <button>Add widget</button>
-  </form>
-  <form id="add">
-    <select id="addWidget"></select>
-    <select id="addGroup" aria-label="Sublist"></select>
-    <input id="newGroup" placeholder="New sublist name" aria-label="New sublist name" hidden>
-    <input id="addName" placeholder="Name">
-    <input id="addUrl" placeholder="URL or domain">
-    <button>Add</button>
-  </form>
-  <details><summary>Remove entries</summary><ul id="entries"></ul></details>
-  <p class="hint">Or edit everything below. Widget types: links, status, news, weather, notes, clock. x, y, w and h set the position and size.</p>
-  <textarea id="json" spellcheck="false"></textarea>
-  <div id="error"></div>
+  <fieldset>
+    <legend>Quick add a link, feed or service</legend>
+    <form id="add">
+      <select id="addWidget"></select>
+      <select id="addGroup" aria-label="Sublist"></select>
+      <input id="newGroup" placeholder="New sublist name" aria-label="New sublist name" hidden>
+      <input id="addName" placeholder="Name">
+      <input id="addUrl" placeholder="URL or domain">
+      <button>Add</button>
+    </form>
+    <details><summary>Remove entries</summary><ul id="entries"></ul></details>
+  </fieldset>
+  <fieldset>
+    <legend>Move to another PC or back up</legend>
+    <button type="button" id="export" class="primary">Export my setup</button>
+    <label class="button">Import a setup<input id="import" type="file" accept=".json" hidden></label>
+    <small class="muted">One file with your links, widgets, layout, themes, notes and to-dos.</small>
+  </fieldset>
+  <details>
+    <summary>Advanced: edit all settings as text</summary>
+    <textarea id="json" spellcheck="false"></textarea>
+  </details>
+  <div id="error" class="error"></div>
   <div class="actions">
-    <button id="save">Save</button><button id="cancel">Close</button>
-    <button id="export">Export backup</button>
-    <label class="button">Import<input id="import" type="file" accept=".json" hidden></label>
+    <button id="save" class="primary">Save</button>
     <button id="reset">Restore defaults</button>
   </div>
 </dialog>
 <script src="themes.js"></script>
 <script src="defaults.js"></script>
 <script src="newtab.js"></script>
+<script src="picker.js"></script>
 </body>
 </html>

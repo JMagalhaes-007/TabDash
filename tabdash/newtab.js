@@ -42,6 +42,16 @@ async function get(url) {
   return res;
 }
 
+// Open-Meteo weather codes.
+function describe(code) {
+  if (code === 0) return ["☀️", "Clear"];
+  if (code <= 3) return ["⛅", "Cloudy"];
+  if (code <= 48) return ["🌫️", "Fog"];
+  if (code <= 67 || (code >= 80 && code <= 82)) return ["🌧️", "Rain"];
+  if (code <= 86) return ["❄️", "Snow"];
+  return ["⛈️", "Storm"];
+}
+
 const widgets = {
   links(w, body) {
     const tiles = (items) => el("div", { className: "links" }, ...(items || []).map(tile));
@@ -82,13 +92,65 @@ const widgets = {
     body.textContent = "Loading...";
     try {
       const q = new URLSearchParams({ latitude: w.latitude, longitude: w.longitude, timezone: "auto",
-        current: "temperature_2m,wind_speed_10m", daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max", forecast_days: 1 });
+        current: "temperature_2m,wind_speed_10m,weather_code", daily: "temperature_2m_max,temperature_2m_min,precipitation_probability_max", forecast_days: 1 });
       const d = await (await get("https://api.open-meteo.com/v1/forecast?" + q)).json();
+      const [icon, sky] = describe(d.current.weather_code);
       body.replaceChildren(
-        el("div", { className: "big", textContent: Math.round(d.current.temperature_2m) + " °C" }),
+        el("div", { className: "weather-now" }, el("span", { className: "emoji", textContent: icon }),
+          el("span", { className: "big", textContent: Math.round(d.current.temperature_2m) + "°" }),
+          el("span", { textContent: sky })),
         el("div", { className: "muted", textContent:
-          `${Math.round(d.daily.temperature_2m_min[0])} to ${Math.round(d.daily.temperature_2m_max[0])} °C · rain ${d.daily.precipitation_probability_max[0]}% · wind ${Math.round(d.current.wind_speed_10m)} km/h` }));
+          `${Math.round(d.daily.temperature_2m_min[0])}° to ${Math.round(d.daily.temperature_2m_max[0])}° · rain ${d.daily.precipitation_probability_max[0]}% · wind ${Math.round(d.current.wind_speed_10m)} km/h` }));
     } catch { body.textContent = "Weather unavailable"; }
+  },
+
+  todo(w, body) {
+    const key = "todo:" + w.title;
+    const input = el("input", { type: "text", placeholder: "Add a task and press Enter" });
+    const list = el("ul");
+    let tasks = [];
+    const draw = () => list.replaceChildren(...tasks.map((task, i) => {
+      const box = el("input", { type: "checkbox", checked: task.done });
+      box.onchange = () => { task.done = box.checked; store.set({ [key]: tasks }); };
+      const remove = el("button", { type: "button", textContent: "×", title: "Delete task" });
+      remove.onclick = () => { tasks.splice(i, 1); store.set({ [key]: tasks }); draw(); };
+      return el("li", {}, el("label", {}, box, el("span", { textContent: task.text })), remove);
+    }));
+    input.onkeydown = (e) => {
+      if (e.key !== "Enter" || !input.value.trim()) return;
+      tasks.push({ text: input.value.trim(), done: false });
+      input.value = "";
+      store.set({ [key]: tasks });
+      draw();
+    };
+    store.get(key).then((s) => { tasks = s[key] || []; draw(); });
+    body.classList.add("todo");
+    body.append(input, list);
+  },
+
+  calendar(w, body) {
+    const shown = new Date();
+    shown.setDate(1);
+    const draw = () => {
+      const year = shown.getFullYear(), month = shown.getMonth(), today = new Date().toDateString();
+      const move = (step, label) => {
+        const button = el("button", { type: "button", textContent: label });
+        button.onclick = () => { shown.setMonth(month + step); draw(); };
+        return button;
+      };
+      // Weeks start on Monday.
+      const cells = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => el("span", { className: "muted", textContent: d }));
+      for (let i = (shown.getDay() + 6) % 7; i > 0; i--) cells.push(el("span"));
+      for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day++) {
+        const isToday = new Date(year, month, day).toDateString() === today;
+        cells.push(el("span", { textContent: day, className: isToday ? "today" : "" }));
+      }
+      body.replaceChildren(
+        el("div", { className: "cal-head" }, move(-1, "‹"),
+          el("strong", { textContent: shown.toLocaleDateString([], { month: "long", year: "numeric" }) }), move(1, "›")),
+        el("div", { className: "cal" }, ...cells));
+    };
+    draw();
   },
 
   clock(w, body) {
@@ -163,9 +225,11 @@ function render(force = false) {
     if (!Object.hasOwn(widgets, w.type)) return;
     const body = el("div", { className: "body" });
     const title = el("h2", { textContent: w.title || w.type, tabIndex: arranging ? 0 : -1 });
-    const remove = el("button", { className: "remove", type: "button", textContent: "x", title: "Remove widget" });
+    const gear = el("button", { type: "button", textContent: "⚙", title: "Widget settings" });
+    const remove = el("button", { type: "button", textContent: "×", title: "Remove widget" });
+    gear.onclick = () => openWidget(w.type, i);
     const grip = el("div", { className: "grip", title: "Drag to resize" });
-    const card = el("section", {}, title, remove, body, grip);
+    const card = el("section", {}, title, el("div", { className: "tools" }, gear, remove), body, grip);
     place(card, w);
     title.onpointerdown = (e) => drag(e, i, card, false);
     grip.onpointerdown = (e) => drag(e, i, card, true);
@@ -183,7 +247,7 @@ function render(force = false) {
 }
 
 const COLS = 12;
-const HEIGHTS = { links: 10, notes: 4, status: 5, weather: 3, news: 10, clock: 3 };
+const HEIGHTS = { todo: 7, calendar: 7, links: 10, notes: 4, status: 5, weather: 3, news: 10, clock: 3 };
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, Math.round(v) || min));
 let arranging = false;
@@ -317,6 +381,8 @@ function upgrade(saved) {
 function tick() {
   const now = new Date();
   $("#clock").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const hour = now.getHours();
+  $("#greeting").textContent = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   $("#date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   for (const body of document.querySelectorAll("[data-zone]")) showTime(body);
 }
@@ -452,7 +518,7 @@ function addPending(next) {
 }
 
 function toast(message) {
-  $("#toast").textContent = message;
+  $("#toast").textContent = message.replace(/^> /, "");
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => { $("#toast").textContent = ""; }, 2500);
 }
@@ -484,12 +550,39 @@ $("#add").onsubmit = async (e) => {
   if (await trySave(() => addPending(draft()))) { clearAdd(); toast("> Added and saved"); $("#addName").focus(); }
 };
 $("#reset").onclick = () => { if (confirm("Replace your settings with the defaults?")) trySave(() => structuredClone(DEFAULTS)); };
+// Notes and to-dos live outside the settings, under these keys.
+const isUserData = (key) => /^(notes|todo):/.test(key);
+
+async function exportSetup() {
+  const all = await store.get(null);
+  const data = Object.fromEntries(Object.entries(all).filter(([key]) => isUserData(key)));
+  download(`tabdash-setup-${new Date().toISOString().slice(0, 10)}.json`, { app: "tabdash", config, data });
+}
+
+async function importSetup(file) {
+  const parsed = JSON.parse(await file.text());
+  // Backups from older versions hold only the settings.
+  const next = parsed?.app === "tabdash" ? parsed.config : parsed;
+  if (!Array.isArray(next?.widgets)) throw new Error("That is not a TabDash setup file.");
+  if (!confirm("Replace your current setup with the one in this file?")) return false;
+  if (parsed.app === "tabdash") {
+    const data = Object.entries(parsed.data || {}).filter(([key]) => isUserData(key));
+    await store.remove(Object.keys(await store.get(null)).filter(isUserData));
+    await store.set(Object.fromEntries(data));
+  }
+  await save(next);
+  return true;
+}
+
 $("#import").onchange = async (e) => {
   const file = e.target.files[0];
-  if (file) await trySave(async () => JSON.parse(await file.text()));
   e.target.value = "";
+  if (!file) return;
+  try {
+    if (await importSetup(file)) { $("#settings").close(); toast("> Setup imported"); }
+  } catch (err) { $("#error").textContent = "Not imported: " + err.message; }
 };
-$("#export").onclick = () => download("tabdash-backup.json", config);
+$("#export").onclick = exportSetup;
 $("#themeExport").onclick = () => {
   const { style, columns, ...theme } = config.theme || DEFAULTS.theme;
   download("tabdash-theme.json", theme);
@@ -529,29 +622,6 @@ $("#search").onsubmit = (e) => {
   location.href = /^(https?:\/\/)?[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(q) ? toUrl(q) : (config.searchUrl || DEFAULTS.searchUrl) + encodeURIComponent(q);
 };
 
-const zones = Intl.supportedValuesOf("timeZone");
-$("#zone").replaceChildren(new Option("Local time", ""), ...zones.map((z) => new Option(z.replaceAll("_", " "), z)));
-$("#widgetType").onchange = () => { $("#zone").hidden = $("#widgetType").value !== "clock"; };
-$("#widgetForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const type = $("#widgetType").value, zone = $("#zone").value;
-  const added = await trySave(() => {
-    const next = draft();
-    ensureLayout(next.widgets);
-    const base = $("#widgetTitle").value.trim() ||
-      (type === "clock" && zone ? zone.split("/").pop().replaceAll("_", " ") : $("#widgetType").selectedOptions[0].text);
-    // Notes are stored by title, so titles must be unique.
-    let title = base;
-    for (let n = 2; next.widgets.some((w) => w.title === title); n++) title = `${base} ${n}`;
-    const widget = { type, title, x: 0, y: Math.max(0, ...next.widgets.map((w) => w.y + w.h)), w: type === "clock" ? 3 : 4, h: HEIGHTS[type] };
-    if (type === "clock") widget.timeZone = zone;
-    if (type === "links" || type === "status") widget.items = [];
-    if (type === "news") widget.feeds = [];
-    next.widgets.push(widget);
-    return next;
-  });
-  if (added) { $("#widgetTitle").value = ""; toast("> Widget added at the bottom"); }
-};
 $("#arrange").onclick = () => {
   arranging = !arranging;
   document.body.classList.toggle("arranging", arranging);
